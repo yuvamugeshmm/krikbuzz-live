@@ -73,11 +73,23 @@ Long-term capabilities:
 
 ---
 
-## 4. Future Phases (Explicitly Excluded on Day 1)
-- Cricket ball simulator
-- WebSocket live updates
+## 4. Day 2 Scope (Implemented)
+- **Models:** `Counter` (atomic seq generator), `Match` (`demo` match, scoreboard fields, `loopNumber`), `Ball` (unique `seq`, full delivery snapshot, `scoreAfter`, compound index `{ matchId, seq }`).
+- **Scoring Engine (`scoringService.js`):** Official rules for legal balls, wides, no-balls, byes, leg-byes, wickets, overs (`legalBalls`), run rate (`totalRuns / decimalOvers`), innings transition with `target`, and loop restart.
+- **Automatic Simulator (`simulatorService.js`):** Starts automatically with the backend (singleton guard), bowls every 3s continuously even with 0 clients connected, persists before broadcasting, handles graceful shutdown.
+- **REST APIs:**
+  - `GET /api/matches`
+  - `GET /api/matches/:id/balls?since=<seq>&limit=<n>`
+  - `POST /api/matches/:id/simulate` (JWT + `admin` role required; fans get `403`)
+- **WebSocket Engine (`ws`):** `/ws?matchId=<id>&since=<seq>` with buffered replay-to-live sync ensuring zero missing and zero duplicate deliveries across reconnects.
+- **Frontend:** Mobile-first live `Scoreboard`, scrollable color-coded `BallFeed`, auto-reconnecting `useMatchSocket` hook (`Live` / `Reconnecting` / `Disconnected`), and Admin `Simulate Next Ball` button.
+
+---
+
+## 5. Future Phases (Explicitly Excluded on Day 2)
 - Match predictions
 - Prediction leaderboard
 - Real-time fan chat
+- Redis pub/sub scaling
 - Gemini AI integration
 - AI commentary & moderation

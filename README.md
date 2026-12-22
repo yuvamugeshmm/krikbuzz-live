@@ -1,144 +1,177 @@
 # KRIKBUZZ LIVE
 
-A real-time cricket match centre built with the MERN stack.
+A real-time cricket match centre built with the MERN stack and WebSockets (`ws`).
 
-> **Status:** Day 1 complete — project foundation, MongoDB Atlas connection (`krikbuzz_live`), JWT + bcrypt authentication, role-based authorization (`fan` / `admin`), responsive React frontend, and automated Jest/Supertest tests.
+> **Status:**
+> - **Day 1 Complete:** Foundation, MongoDB Atlas (`krikbuzz_live`), JWT + bcrypt auth, RBAC (`fan` / `admin`), Admin login checkbox + `/admin/login` + `/admin`, responsive React UI.
+> - **Day 2 Complete:** Persistent `demo` match & ball models, atomic sequence counter, official cricket scoring engine, automatic 3-second ball simulator, REST match APIs, `/ws` WebSocket live engine with lossless reconnect replay, mobile-first Scoreboard & Ball-by-Ball Feed, and automated tests.
 
 ---
 
-## Project Structure
+## Architecture Overview
 
 ```text
 criclive/
-├── .env                  # Local environment secrets (ignored by Git)
-├── .env.example          # Placeholder environment variable template
+├── .env                         # Local secrets (ignored by Git)
+├── .env.example                 # Safe placeholder template
 ├── .gitignore
-├── SPEC.md               # Full project specification (Day 1 + roadmap)
+├── SPEC.md                      # Complete project specification
 ├── README.md
-├── client/               # React + Vite + Tailwind CSS + React Router + Axios
-└── server/               # Node.js + Express + Mongoose + Jest + Supertest
-    ├── package.json
+├── client/                      # React + Vite + Tailwind CSS + React Router + Axios
+│   └── src/
+│       ├── components/          # Scoreboard, BallFeed, Navbar, ProtectedRoute, AdminRoute
+│       ├── context/             # AuthContext (JWT session state)
+│       ├── hooks/               # useMatchSocket (REST hydration + WS reconnect/dedup)
+│       ├── pages/               # HomePage, LoginPage, AdminLoginPage, SignupPage, AdminPage
+│       └── services/            # api.js (Axios + Bearer interceptor)
+└── server/                      # Node.js + Express + Mongoose + ws + Jest + Supertest
     ├── src/
-    │   ├── config/       # env loader & MongoDB Atlas connection
-    │   ├── controllers/  # HTTP request handlers
-    │   ├── middleware/   # JWT auth, role guard, 404 & error handler
-    │   ├── models/       # Mongoose User schema
-    │   ├── routes/       # health, auth, and admin routes
-    │   ├── services/     # Auth business logic
-    │   ├── utils/        # Validation, JWT, formatter, admin seed script
-    │   ├── app.js        # Express app (used by server.js & tests)
-    │   └── server.js     # Entry point (connects DB & starts server)
-    └── tests/            # Jest + Supertest integration tests
+    │   ├── config/              # env loader & MongoDB Atlas connection
+    │   ├── controllers/         # health, auth, admin, match handlers
+    │   ├── middleware/          # JWT auth, role guard, 404 & error handler
+    │   ├── models/              # User, Match, Ball, Counter
+    │   ├── routes/              # /api/health, /api/auth, /api/admin, /api/matches
+    │   ├── services/            # authService, scoringService, matchService, simulatorService, wsHub
+    │   ├── utils/               # validators, token, formatUser, AppError, seedAdmin
+    │   ├── app.js               # Express app (used by server.js & tests)
+    │   └── server.js            # HTTP + WebSocket server + auto-simulator bootstrap
+    └── tests/                   # auth.test.js, scoring.test.js, match.test.js
+```
+
+---
+
+## Database Models (MongoDB Atlas — `krikbuzz_live`)
+
+1. **`User`** — `name`, `email` (unique), `passwordHash` (`select: false`), `role` (`fan` | `admin`), `createdAt`.
+2. **`Counter`** — `{ _id: "ball_seq:demo", seq: Number }`. Atomically incremented with `$inc` (`findOneAndUpdate`) so sequence numbers never collide or reset after restarts. On startup, `ensureDemoMatch()` syncs the counter with the highest `Ball.seq` stored in MongoDB.
+3. **`Match`** — permanent `matchId: "demo"` holding teams, batting/bowling team, innings, totalRuns, wickets, legalBalls, overs, runRate, target, status, `loopNumber`, `lastSeq`, active batters & bowler, timestamps.
+4. **`Ball`** — permanent log of every delivery with `matchId`, `innings`, unique `seq`, `loopNumber`, `overNumber`, `ballNumber`, `batter`, `bowler`, `runs`, `extras`, `extraType`, `totalRuns`, `isLegal`, `isWicket`, `wicketType`, `commentary`, `scoreAfter`, `timestamp`. Indexed on `{ matchId: 1, seq: 1 }`.
+
+---
+
+## How the Simulator, Sequence Numbers & Reconnect Replay Work (Beginner-Friendly)
+
+1. **Automatic Simulator (`simulatorService.js`):**
+   - Starts automatically when `server.js` boots (with a singleton flag so two simulators can never start in the same server process).
+   - Bowls a weighted realistic delivery every 3 seconds (`SIMULATOR_INTERVAL_MS`), even when zero users are connected.
+   - When an innings finishes, it sets `target = firstInningsScore + 1` and flips to Innings 2. When Innings 2 finishes, it increments `loopNumber` and starts the next loop while **never** resetting `seq`.
+2. **DB-First Persistence & Atomic `seq` (`matchService.js`):**
+   - Every delivery (automatic or admin-triggered) runs through a per-match queue so two balls never race.
+   - First it gets the next unique `seq` from MongoDB `Counter`.
+   - Next it saves the `Ball` document and updates the `Match` scoreboard in MongoDB.
+   - **Only after** the DB write succeeds does it broadcast the ball over WebSocket.
+3. **Zero-Gap, Zero-Duplicate WebSocket Replay (`wsHub.js`):**
+   - When a client reconnects to `/ws?matchId=demo&since=42`:
+     1. The server immediately marks the socket as `replaying = true`.
+     2. Any new live balls emitted while MongoDB is queried go into that socket's `buffer`.
+     3. Missed balls (`seq > 42`) are read from MongoDB and sent in ascending `seq` order.
+     4. Buffered live balls are sorted and sent only if `seq > lastSentSeq`.
+     5. Then `replaying` flips to `false`, `sync_complete` is sent, and live broadcasting continues.
+   - On the frontend, `useMatchSocket` also tracks seen `seq` numbers in a `Set` as a second layer of duplicate protection.
+
+---
+
+## REST API Endpoints
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| `GET` | `/api/health` | Public | Returns `{ "status": "ok" }` |
+| `POST` | `/api/auth/signup` | Public | Creates a `fan` user and returns JWT + user |
+| `POST` | `/api/auth/login` | Public | Authenticates user and returns JWT + user |
+| `POST` | `/api/auth/admin/login` | Public (admin role checked) | Admin-only login (`403` for fans) |
+| `GET` | `/api/auth/me` | JWT | Returns current logged-in user |
+| `GET` | `/api/admin/status` | JWT + `admin` | Admin verification endpoint |
+| `GET` | `/api/matches` | Public | Returns all matches including `demo` scoreboard |
+| `GET` | `/api/matches/:id/balls?since=<seq>` | Public | Returns missed deliveries (`seq > since`) ascending; latest 50 if omitted |
+| `POST` | `/api/matches/:id/simulate` | JWT + `admin` | Manually bowls, saves, and broadcasts one delivery (`403` for fans) |
+
+## WebSocket Endpoint
+
+`ws://localhost:5000/ws?matchId=demo&since=<lastSeq>`
+
+Ball message format:
+```json
+{
+  "type": "ball",
+  "seq": 12,
+  "matchId": "demo",
+  "ball": { "...": "full delivery details" },
+  "match": { "...": "updated scoreboard" }
+}
 ```
 
 ---
 
 ## Environment Setup
 
-Copy `.env.example` into `server/.env` (or keep a `.env` file at the project root — the backend checks `server/.env` first and falls back to the root `.env`):
+Copy `.env.example` to `server/.env` (or root `.env`):
 
 ```env
 MONGO_URI=your_mongodb_atlas_connection_string
 JWT_SECRET=your_long_random_secret
 PORT=5000
+SIMULATOR_INTERVAL_MS=3000
+DEMO_MATCH_OVERS=5
 ADMIN_EMAIL=admin@example.com
 ADMIN_PASSWORD=your_strong_admin_password
 CLIENT_ORIGIN=http://localhost:5173
 ```
 
-The backend always connects to the **`krikbuzz_live`** database inside your MongoDB Atlas cluster (`Cluster0`), so you do not need to create another cluster.
-
-> **Security:** Never commit `.env` files or paste real secrets into GitHub, screenshots, or documentation.
+Never commit `.env` files to GitHub.
 
 ---
 
-## Installation
-
-Open a terminal in the project root folder and install dependencies separately for backend and frontend:
+## Running Locally
 
 ```bash
+# Terminal 1 — Backend (Express + WebSocket + Auto Simulator)
 cd server
 npm install
-
-cd ../client
-npm install
-```
-
----
-
-## Running the App Locally (2 Terminals)
-
-### Terminal 1 — Backend (Express API)
-```bash
-cd server
 npm run dev
-```
-Backend runs at `http://localhost:5000`. Check health at `http://localhost:5000/api/health`.
 
-### Terminal 2 — Frontend (React + Vite)
-```bash
+# Terminal 2 — Frontend (React + Vite)
 cd client
+npm install
 npm run dev
 ```
-Frontend runs at `http://localhost:5173`.
 
----
+- Frontend: `http://localhost:5173`
+- Backend API: `http://localhost:5000`
+- Health Check: `http://localhost:5000/api/health`
+- WebSocket: `ws://localhost:5000/ws?matchId=demo&since=0`
 
-## Seeding an Admin Account
-
-Add `ADMIN_EMAIL` and `ADMIN_PASSWORD` (and optionally `ADMIN_NAME`) to your `.env`, then run:
-
-```bash
-cd server
-npm run seed:admin
-```
-
-Public signup **always** creates a `fan` account — users can never pick the `admin` role during registration.
-
----
-
-## Running Automated Tests
+## Running Tests
 
 ```bash
 cd server
 npm test
 ```
 
-Tests run against an isolated in-memory MongoDB (`mongodb-memory-server`) so your real Atlas database stays clean.
+Runs `auth.test.js`, `scoring.test.js`, and `match.test.js` against an isolated in-memory MongoDB (`mongodb-memory-server`).
 
 ---
 
-## API Endpoints (Day 1)
-
-| Method | Path | Auth | Description |
-| --- | --- | --- | --- |
-| `GET` | `/api/health` | Public | Returns `{ "status": "ok" }` |
-| `POST` | `/api/auth/signup` | Public | Registers a new `fan` user and returns JWT + user |
-| `POST` | `/api/auth/login` | Public | Authenticates user and returns JWT + user |
-| `GET` | `/api/auth/me` | JWT | Returns current logged-in user |
-| `GET` | `/api/admin/status` | JWT + `admin` | Admin-only verification endpoint |
-
----
-
-## Deploying to Render (Overview)
+## Deploying to Render
 
 1. **Backend (Web Service)**
    - Root Directory: `server`
    - Build Command: `npm install`
    - Start Command: `npm start`
-   - Add environment variables: `MONGO_URI`, `JWT_SECRET`, `CLIENT_ORIGIN` (your frontend Render URL), `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `NODE_ENV=production`.
+   - Render supports WebSockets (`wss://`) natively on the same HTTP server port.
+   - Environment variables: `MONGO_URI`, `JWT_SECRET`, `CLIENT_ORIGIN` (your frontend Render URL), `SIMULATOR_INTERVAL_MS=3000`, `DEMO_MATCH_OVERS=5`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `NODE_ENV=production`.
+   - Health check path: `/api/health`.
 2. **Frontend (Static Site)**
    - Root Directory: `client`
    - Build Command: `npm install && npm run build`
    - Publish Directory: `dist`
-   - Add environment variable: `VITE_API_URL=https://<your-backend>.onrender.com/api`
-   - Add a rewrite rule: `/*` → `/index.html` so React Router routes work on page refresh.
+   - Environment variables:
+     - `VITE_API_URL=https://<your-backend>.onrender.com/api`
+     - `VITE_WS_URL=wss://<your-backend>.onrender.com/ws`
+   - Add rewrite rule: `/*` → `/index.html` for React Router routes.
 
 ---
 
 ## Roadmap (Future Days)
-- Cricket ball simulator & live match engine
-- Real-time WebSocket updates
 - Match predictions & leaderboard
-- Fan chat
+- Real-time fan chat
 - Gemini AI commentary, moderation & match Q&A

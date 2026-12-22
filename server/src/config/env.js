@@ -22,6 +22,8 @@ const config = {
   jwtSecret: process.env.JWT_SECRET || '',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+  simulatorIntervalMs: Number(process.env.SIMULATOR_INTERVAL_MS) || 3000,
+  demoMatchOvers: Number(process.env.DEMO_MATCH_OVERS) || 5,
 };
 
 module.exports = config;

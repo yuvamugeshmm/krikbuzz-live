@@ -2,32 +2,39 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api, { getApiErrorMessage } from '../services/api';
+import { useMatchSocket } from '../hooks/useMatchSocket';
+import Scoreboard from '../components/Scoreboard';
+import MatchWinnerOverlay from '../components/MatchWinnerOverlay';
 import Alert from '../components/Alert';
 import Spinner from '../components/Spinner';
 
 const FUTURE_ADMIN_TOOLS = [
   {
     title: 'Match Creation & Toss Setup',
-    phase: 'Day 2+',
-    description: 'Create fixtures, teams, overs, and manage match status.',
-  },
-  {
-    title: 'Ball-by-Ball Simulator Controls',
-    phase: 'Day 2+',
-    description: 'Start, pause, and broadcast live cricket ball events over WebSockets.',
+    phase: 'Future Phase',
+    description: 'Create custom fixtures, teams, overs, and manage match status.',
   },
   {
     title: 'Chat & Prediction Moderation',
     phase: 'Future Phase',
     description: 'Review flagged messages and manage prediction windows.',
   },
+  {
+    title: 'AI Commentary Controls',
+    phase: 'Future Phase',
+    description: 'Toggle AI-generated commentary and match Q&A moderation.',
+  },
 ];
 
 export default function AdminPage() {
   const { user } = useAuth();
+  const { match, connectionStatus, matchWinner, dismissWinner } = useMatchSocket('demo');
   const [status, setStatus] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [simulating, setSimulating] = useState(false);
+  const [simMessage, setSimMessage] = useState('');
+  const [simError, setSimError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -49,8 +56,25 @@ export default function AdminPage() {
     };
   }, []);
 
+  async function handleSimulateBall() {
+    setSimulating(true);
+    setSimError('');
+    setSimMessage('');
+    try {
+      const { data } = await api.post('/matches/demo/simulate');
+      setSimMessage(
+        `Bowled seq #${data.ball.seq}: ${data.ball.commentary}`
+      );
+    } catch (err) {
+      setSimError(getApiErrorMessage(err, 'Failed to simulate a delivery.'));
+    } finally {
+      setSimulating(false);
+    }
+  }
+
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
+    <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-8 sm:px-6 sm:py-10">
+      <MatchWinnerOverlay winner={matchWinner} onDismiss={dismissWinner} />
       <section className="scoreboard-grid rounded-2xl border border-amber-500/40 bg-navy-900/90 p-6 sm:p-8 shadow-2xl shadow-black/40">
         <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
           <div>
@@ -62,7 +86,7 @@ export default function AdminPage() {
               Welcome, <span className="text-amber-300">{user?.name}</span>
             </h1>
             <p className="mt-2 max-w-xl text-sm sm:text-base text-slate-300">
-              You are authenticated with verified <strong className="text-white">ADMIN</strong>{' '}
+              Authenticated with verified <strong className="text-white">ADMIN</strong>{' '}
               privileges from MongoDB Atlas (<code className="text-pitch-400">krikbuzz_live</code>).
             </p>
           </div>
@@ -95,19 +119,43 @@ export default function AdminPage() {
           </div>
         </div>
 
+        {/* Day 2 Manual Simulation Control */}
         <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-navy-800 pt-5">
+          <button
+            type="button"
+            onClick={handleSimulateBall}
+            disabled={simulating}
+            className="inline-flex items-center gap-2 rounded-lg bg-amber-400 px-4 py-2.5 text-sm font-semibold text-navy-950 shadow-lg shadow-amber-500/20 transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {simulating && <Spinner />}
+            {simulating ? 'Bowling delivery...' : 'Simulate Next Ball'}
+          </button>
+
           <Link
             to="/"
-            className="rounded-lg border border-navy-600 bg-navy-800 px-4 py-2 text-xs sm:text-sm font-medium text-slate-200 hover:border-pitch-500/60 hover:text-pitch-400 transition-colors"
+            className="rounded-lg border border-navy-600 bg-navy-800 px-4 py-2.5 text-sm font-medium text-slate-200 hover:border-pitch-500/60 hover:text-pitch-400 transition-colors"
           >
-            View Fan Dashboard
+            Open Live Scoreboard
           </Link>
         </div>
+
+        {simMessage && (
+          <div className="mt-4">
+            <Alert type="success" message={simMessage} />
+          </div>
+        )}
+        {simError && (
+          <div className="mt-4">
+            <Alert type="error" message={simError} />
+          </div>
+        )}
       </section>
 
-      <section className="mt-8">
+      {match && <Scoreboard match={match} connectionStatus={connectionStatus} />}
+
+      <section>
         <h2 className="mb-4 font-display text-xl font-bold text-white">
-          Admin Tools (Planned for Next Days)
+          Upcoming Admin Tools
         </h2>
         <div className="grid gap-4 md:grid-cols-3">
           {FUTURE_ADMIN_TOOLS.map((tool) => (
