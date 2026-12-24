@@ -23,7 +23,7 @@ function isGeminiConfigured() {
 }
 
 function getGeminiModel() {
-  return process.env.GEMINI_MODEL || config.geminiModel || 'gemini-2.5-flash';
+  return process.env.GEMINI_MODEL || config.geminiModel || 'gemini-3.5-flash-lite';
 }
 
 function getGeminiTimeoutMs() {

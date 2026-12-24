@@ -25,7 +25,7 @@ const config = {
   simulatorIntervalMs: Number(process.env.SIMULATOR_INTERVAL_MS) || 3000,
   demoMatchOvers: Number(process.env.DEMO_MATCH_OVERS) || 5,
   geminiApiKey: process.env.GEMINI_API_KEY || '',
-  geminiModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+  geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
   geminiTimeoutMs: Number(process.env.GEMINI_TIMEOUT_MS) || 8000,
 };
 

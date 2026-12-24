@@ -6,7 +6,7 @@ A real-time cricket match centre built with the MERN stack, WebSockets (`ws`), a
 > - **Day 1 Complete:** Foundation, MongoDB Atlas (`krikbuzz_live`), JWT + bcrypt auth, RBAC (`fan` / `admin`), Admin login checkbox + `/admin/login` + `/admin`, responsive React UI.
 > - **Day 2 Complete:** Persistent `demo` match & ball models, atomic sequence counter, official cricket scoring engine, automatic 3-second ball simulator, REST match APIs, `/ws` WebSocket with lossless reconnect replay, mobile-first Scoreboard, Striker/Non-Striker runs (balls), 3-second Match Winner overlay, and Ball-by-Ball Feed.
 > - **Day 3 Complete:** Over predictions (`0-5`, `6-10`, `11+`) with server-side locking, automatic over-completion scoring (10 / 3 / 0 pts), live Leaderboard, real-time Fan Chat on `/ws`, per-user rolling rate limiter (5 / 10s), and basic word-boundary abuse filter.
-> - **Day 4 Complete:** Google Gemini AI backend integration (`@google/genai` + `gemini-2.5-flash`) for **AI chat moderation**, **async ball-by-ball commentary**, and **grounded Ask the Match** with numeric verification and safe fallbacks.
+> - **Day 4 Complete:** Google Gemini AI backend integration (`@google/genai` + `gemini-3.5-flash-lite`) for **AI chat moderation**, **async ball-by-ball commentary**, and **grounded Ask the Match** with numeric verification and safe fallbacks.
 
 ---
 
@@ -15,7 +15,7 @@ A real-time cricket match centre built with the MERN stack, WebSockets (`ws`), a
 All Gemini calls run **strictly on the backend**. Your `GEMINI_API_KEY` is never sent to React, the browser, or GitHub.
 
 1. **`geminiService.js`** — single reusable wrapper around the official `@google/genai` SDK with:
-   - Configurable model (`GEMINI_MODEL`, default `gemini-2.5-flash`)
+   - Configurable model (`GEMINI_MODEL`, default `gemini-3.5-flash-lite`)
    - Hard request timeout (`GEMINI_TIMEOUT_MS`, default `8000`)
    - Quota / timeout / error classification
    - Secret-redacting error logs
@@ -56,7 +56,7 @@ CLIENT_ORIGIN=http://localhost:5173
 CHAT_BLOCKED_WORDS=
 # Day 4 Gemini AI (get a free key at https://aistudio.google.com/apikey)
 GEMINI_API_KEY=your_gemini_api_key
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
 GEMINI_TIMEOUT_MS=8000
 ```
 
@@ -114,7 +114,7 @@ npm test
 ## Deploying to Render
 
 1. **Backend (Web Service):** Root `server`, Build `npm install`, Start `npm start`, Health Check `/api/health`.
-   - Set env vars: `MONGO_URI`, `JWT_SECRET`, `CLIENT_ORIGIN`, `SIMULATOR_INTERVAL_MS=3000`, `DEMO_MATCH_OVERS=5`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `NODE_ENV=production`, `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-2.5-flash`, `GEMINI_TIMEOUT_MS=8000`.
+   - Set env vars: `MONGO_URI`, `JWT_SECRET`, `CLIENT_ORIGIN`, `SIMULATOR_INTERVAL_MS=3000`, `DEMO_MATCH_OVERS=5`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `NODE_ENV=production`, `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.5-flash-lite`, `GEMINI_TIMEOUT_MS=8000`.
 2. **Frontend (Static Site):** Root `client`, Build `npm install && npm run build`, Publish `dist`.
    - Set env vars: `VITE_API_URL=https://<backend>.onrender.com/api`, `VITE_WS_URL=wss://<backend>.onrender.com/ws`.
    - Rewrite rule: `/*` → `/index.html`.
