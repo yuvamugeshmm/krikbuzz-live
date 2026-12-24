@@ -3,6 +3,7 @@ const config = require('./config/env');
 const { connectDB, disconnectDB } = require('./config/db');
 const app = require('./app');
 const { ensureDemoMatch } = require('./services/matchService');
+const { catchUpUnscoredPredictions } = require('./services/predictionService');
 const { startSimulator, stopSimulator } = require('./services/simulatorService');
 const { createWsHub } = require('./services/wsHub');
 
@@ -22,6 +23,7 @@ async function startServer() {
   try {
     await connectDB(config.mongoUri, config.dbName);
     await ensureDemoMatch();
+    await catchUpUnscoredPredictions('demo');
 
     const server = http.createServer(app);
     wsHub = createWsHub({ server, path: '/ws' });

@@ -2,6 +2,9 @@ import { useAuth } from '../context/AuthContext';
 import { useMatchSocket } from '../hooks/useMatchSocket';
 import Scoreboard from '../components/Scoreboard';
 import BallFeed from '../components/BallFeed';
+import PredictionPanel from '../components/PredictionPanel';
+import LeaderboardPanel from '../components/LeaderboardPanel';
+import ChatPanel from '../components/ChatPanel';
 import MatchWinnerOverlay from '../components/MatchWinnerOverlay';
 import Spinner from '../components/Spinner';
 import Alert from '../components/Alert';
@@ -11,6 +14,13 @@ export default function HomePage() {
   const {
     match,
     balls,
+    chatMessages,
+    mergeChatMessages,
+    leaderboard,
+    leaderboardLoading,
+    leaderboardError,
+    refreshLeaderboard,
+    lastScoredEvent,
     loading,
     error,
     connectionStatus,
@@ -22,6 +32,7 @@ export default function HomePage() {
   return (
     <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
       <MatchWinnerOverlay winner={matchWinner} onDismiss={dismissWinner} />
+
       {/* Compact Welcome Strip */}
       <section className="flex flex-col gap-3 rounded-xl border border-navy-800 bg-navy-900/70 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div>
@@ -54,8 +65,36 @@ export default function HomePage() {
         <Scoreboard match={match} connectionStatus={connectionStatus} />
       )}
 
-      {/* Ball-by-Ball Live Feed */}
-      <BallFeed balls={balls} loading={loading} error={error} lastSeq={lastSeq} />
+      {/* Day 3 Grid: Predictions & Leaderboard */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <PredictionPanel
+          matchId="demo"
+          match={match}
+          lastScoredEvent={lastScoredEvent}
+          onScored={refreshLeaderboard}
+        />
+        <LeaderboardPanel
+          leaderboard={leaderboard}
+          loading={leaderboardLoading}
+          error={leaderboardError}
+          currentUserId={user?.id}
+          onRefresh={refreshLeaderboard}
+        />
+      </div>
+
+      {/* Live Feed & Fan Chat */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <BallFeed balls={balls} loading={loading} error={error} lastSeq={lastSeq} />
+        </div>
+        <ChatPanel
+          matchId="demo"
+          messages={chatMessages}
+          onMessageSent={mergeChatMessages}
+          connectionStatus={connectionStatus}
+          currentUserId={user?.id}
+        />
+      </div>
     </main>
   );
 }

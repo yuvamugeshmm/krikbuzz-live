@@ -4,6 +4,8 @@ const {
   getBallsSince,
   setBallBroadcastHandler,
 } = require('./matchService');
+const { setChatBroadcastHandler } = require('./chatService');
+const { setLeaderboardBroadcastHandler } = require('./predictionService');
 
 function safeSend(ws, payload) {
   if (ws.readyState === WebSocket.OPEN) {
@@ -69,7 +71,40 @@ function createWsHub({ server, path = '/ws', heartbeatMs = 30000 } = {}) {
     }
   }
 
+  function broadcastChat(matchId, message) {
+    const clients = clientsByMatch.get(matchId);
+    if (!clients || clients.size === 0) return;
+
+    const payload = {
+      type: 'chat',
+      matchId,
+      message,
+    };
+
+    for (const client of clients) {
+      safeSend(client.ws, payload);
+    }
+  }
+
+  function broadcastLeaderboard(matchId, { leaderboard, scored }) {
+    const clients = clientsByMatch.get(matchId);
+    if (!clients || clients.size === 0) return;
+
+    const payload = {
+      type: 'leaderboard',
+      matchId,
+      leaderboard,
+      scored,
+    };
+
+    for (const client of clients) {
+      safeSend(client.ws, payload);
+    }
+  }
+
   setBallBroadcastHandler(broadcastBall);
+  setChatBroadcastHandler(broadcastChat);
+  setLeaderboardBroadcastHandler(broadcastLeaderboard);
 
   wss.on('connection', async (ws, _req, meta) => {
     const { matchId, since } = meta;
@@ -228,6 +263,8 @@ function createWsHub({ server, path = '/ws', heartbeatMs = 30000 } = {}) {
   function closeAll() {
     clearInterval(heartbeatInterval);
     setBallBroadcastHandler(null);
+    setChatBroadcastHandler(null);
+    setLeaderboardBroadcastHandler(null);
     server.off('upgrade', handleUpgrade);
     for (const ws of wss.clients) {
       ws.close(1001, 'Server shutting down');
@@ -237,7 +274,7 @@ function createWsHub({ server, path = '/ws', heartbeatMs = 30000 } = {}) {
     });
   }
 
-  return { wss, broadcastBall, closeAll };
+  return { wss, broadcastBall, broadcastChat, broadcastLeaderboard, closeAll };
 }
 
 module.exports = { createWsHub };

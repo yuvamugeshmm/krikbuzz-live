@@ -86,10 +86,18 @@ Long-term capabilities:
 
 ---
 
-## 5. Future Phases (Explicitly Excluded on Day 2)
-- Match predictions
-- Prediction leaderboard
-- Real-time fan chat
-- Redis pub/sub scaling
+## 5. Day 3 Scope (Implemented)
+- **Over Predictions:** `POST /api/matches/:id/predictions` (`0-5` | `6-10` | `11+`), `GET /api/matches/:id/predictions` (status + user predictions). Server-side locking via the shared per-match queue, unique compound index `{ matchId, innings, over, userId, loopNumber }`.
+- **Automatic Over Scoring:** Triggered inside `matchService.js` when an over/innings finishes (plus restart catch-up). Exact = `10` pts, neighbouring = `3` pts, incorrect = `0` pts, extras included, atomic `isScored: false` guard.
+- **Live Leaderboard:** `GET /api/matches/:id/leaderboard` with descending points, competition ranks, stable tie-breaking, zero sensitive fields, and live WebSocket broadcasts (`type: "leaderboard"`).
+- **Live Fan Chat:** `GET /api/matches/:id/chat`, `POST /api/matches/:id/chat`, match-scoped WebSocket broadcast (`type: "chat"`), DB-first persistence.
+- **Chat Rate Limiting:** In-memory per-user rolling window (`5` accepted messages per `10s`, HTTP `429`). Resets on restart / single-instance.
+- **Basic Abuse Filter:** Configurable word-boundary filter (`CHAT_BLOCKED_WORDS`, HTTP `422`). Not an AI moderation system.
+
+---
+
+## 6. Future Phases (Day 4+)
+- Redis pub/sub & distributed rate limiting
 - Gemini AI integration
-- AI commentary & moderation
+- AI commentary & AI chat moderation
+- Match Q&A assistant

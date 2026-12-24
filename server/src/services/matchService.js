@@ -52,11 +52,16 @@ const WICKET_TYPES = ['caught', 'bowled', 'lbw', 'run out', 'stumped'];
 // Per-match async queue ensures auto-sim ticks and manual admin triggers never race.
 const matchQueues = new Map();
 
-// Optional listener hook set by wsHub to broadcast persisted deliveries.
+// Optional listener hooks set by wsHub and predictionService.
 let onBallPersisted = null;
+let onOverCompleted = null;
 
 function setBallBroadcastHandler(handler) {
   onBallPersisted = typeof handler === 'function' ? handler : null;
+}
+
+function setOverCompletedHandler(handler) {
+  onOverCompleted = typeof handler === 'function' ? handler : null;
 }
 
 function getCounterKey(matchId) {
@@ -342,16 +347,39 @@ async function simulateNextBall(matchId = DEMO_MATCH_ID, forcedDelivery = null) 
       timestamp: new Date(),
     });
 
+    // Capture pre-transition identifiers so prediction scoring scores the exact finished over.
+    const prevLoopNumber = match.loopNumber;
+    const prevInnings = match.innings;
+
     // 3. Persist updated match scoreboard state.
     Object.assign(match, nextMatchState, { lastSeq: seq });
     await match.save();
+
+    // 4. Score predictions immediately when an over (or innings/match) finishes.
+    const overFinished =
+      (deliveryScore.isLegal && scoreAfterBall.legalBalls % 6 === 0) ||
+      outcome.event === 'innings_end' ||
+      outcome.event === 'loop_restart';
+
+    if (overFinished && onOverCompleted) {
+      try {
+        await onOverCompleted({
+          matchId,
+          loopNumber: prevLoopNumber,
+          innings: prevInnings,
+          overNumber,
+        });
+      } catch (scoreError) {
+        console.error('[Predictions] Over scoring error:', scoreError.message);
+      }
+    }
 
     const payload = {
       ball: formatBall(savedBall),
       match: formatMatch(match),
     };
 
-    // 4. Broadcast live over WebSocket only after DB persistence succeeds.
+    // 5. Broadcast live over WebSocket only after DB persistence succeeds.
     if (onBallPersisted) {
       onBallPersisted(matchId, payload);
     }
@@ -403,7 +431,9 @@ module.exports = {
   DEMO_MATCH_ID,
   SQUADS,
   BOWLERS,
+  enqueueForMatch,
   setBallBroadcastHandler,
+  setOverCompletedHandler,
   ensureDemoMatch,
   simulateNextBall,
   getAllMatches,

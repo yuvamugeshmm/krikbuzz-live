@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import api, { getApiErrorMessage } from '../services/api';
 
 const MAX_DISPLAY_BALLS = 80;
+const MAX_DISPLAY_CHAT = 100;
 const BASE_RETRY_MS = 1000;
 const MAX_RETRY_MS = 10000;
 
@@ -30,6 +31,11 @@ function buildWsUrl(matchId, sinceSeq) {
 export function useMatchSocket(matchId = 'demo') {
   const [match, setMatch] = useState(null);
   const [balls, setBalls] = useState([]);
+  const [chatMessages, setChatMessages] = useState([]);
+  const [leaderboard, setLeaderboard] = useState([]);
+  const [leaderboardLoading, setLeaderboardLoading] = useState(true);
+  const [leaderboardError, setLeaderboardError] = useState('');
+  const [lastScoredEvent, setLastScoredEvent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [connectionStatus, setConnectionStatus] = useState('reconnecting'); // 'live' | 'reconnecting' | 'disconnected'
@@ -37,6 +43,7 @@ export function useMatchSocket(matchId = 'demo') {
 
   const lastSeqRef = useRef(0);
   const seenSeqsRef = useRef(new Set());
+  const seenChatIdsRef = useRef(new Set());
   const wsRef = useRef(null);
   const reconnectTimerRef = useRef(null);
   const retryCountRef = useRef(0);
@@ -66,16 +73,56 @@ export function useMatchSocket(matchId = 'demo') {
 
     setBalls((prev) => {
       const merged = [...prev, ...fresh];
-      merged.sort((a, b) => b.seq - a.seq); // Newest delivery at the top of the feed
+      merged.sort((a, b) => b.seq - a.seq); // Newest delivery at the top
       return merged.slice(0, MAX_DISPLAY_BALLS);
     });
   }, []);
 
+  const mergeChatMessages = useCallback((incomingMessages) => {
+    if (!Array.isArray(incomingMessages) || incomingMessages.length === 0) return;
+
+    const fresh = [];
+    for (const msg of incomingMessages) {
+      if (!msg || !msg.id) continue;
+      if (seenChatIdsRef.current.has(msg.id)) continue;
+      seenChatIdsRef.current.add(msg.id);
+      fresh.push(msg);
+    }
+
+    if (fresh.length === 0) return;
+
+    setChatMessages((prev) => {
+      const merged = [...prev, ...fresh];
+      return merged.slice(-MAX_DISPLAY_CHAT);
+    });
+  }, []);
+
+  const refreshLeaderboard = useCallback(async () => {
+    setLeaderboardLoading(true);
+    setLeaderboardError('');
+    try {
+      const { data } = await api.get(`/matches/${encodeURIComponent(matchId)}/leaderboard`);
+      if (!unmountedRef.current) {
+        setLeaderboard(data.leaderboard || []);
+      }
+    } catch (err) {
+      if (!unmountedRef.current) {
+        setLeaderboardError(getApiErrorMessage(err, 'Could not load leaderboard.'));
+      }
+    } finally {
+      if (!unmountedRef.current) {
+        setLeaderboardLoading(false);
+      }
+    }
+  }, [matchId]);
+
   useEffect(() => {
     unmountedRef.current = false;
     seenSeqsRef.current = new Set();
+    seenChatIdsRef.current = new Set();
     lastSeqRef.current = 0;
     retryCountRef.current = 0;
+    isLiveSyncedRef.current = false;
 
     function clearReconnectTimer() {
       if (reconnectTimerRef.current) {
@@ -134,8 +181,6 @@ export function useMatchSocket(matchId = 'demo') {
             setMatch((prev) => (prev ? { ...prev, ...data.ball.scoreAfter } : prev));
           }
 
-          // Trigger the 3-second full-screen winner overlay only for live match endings
-          // (never replaying old finished matches on initial page load).
           if (
             isNewBall &&
             isLiveSyncedRef.current &&
@@ -154,6 +199,19 @@ export function useMatchSocket(matchId = 'demo') {
                 data.match?.loopNumber ||
                 (data.ball.scoreAfter.loopNumber || data.ball.loopNumber || 1) + 1,
             });
+          }
+        } else if (data.type === 'chat' && data.message) {
+          if (data.matchId === matchId) {
+            mergeChatMessages([data.message]);
+          }
+        } else if (data.type === 'leaderboard' && data.matchId === matchId) {
+          if (Array.isArray(data.leaderboard)) {
+            setLeaderboard(data.leaderboard);
+            setLeaderboardLoading(false);
+            setLeaderboardError('');
+          }
+          if (data.scored) {
+            setLastScoredEvent({ ...data.scored, at: Date.now() });
           }
         } else if (data.type === 'sync_complete') {
           isLiveSyncedRef.current = true;
@@ -194,13 +252,19 @@ export function useMatchSocket(matchId = 'demo') {
 
     async function hydrateAndConnect() {
       setLoading(true);
+      setLeaderboardLoading(true);
       setError('');
+      setLeaderboardError('');
       try {
-        const [matchesRes, ballsRes] = await Promise.all([
+        const [matchesRes, ballsRes, chatRes, lbRes] = await Promise.all([
           api.get('/matches'),
           api.get(`/matches/${encodeURIComponent(matchId)}/balls`, {
             params: { limit: 50 },
           }),
+          api.get(`/matches/${encodeURIComponent(matchId)}/chat`, {
+            params: { limit: 50 },
+          }),
+          api.get(`/matches/${encodeURIComponent(matchId)}/leaderboard`),
         ]);
 
         if (unmountedRef.current) return;
@@ -216,14 +280,19 @@ export function useMatchSocket(matchId = 'demo') {
         }
 
         mergeBalls(ballsRes.data?.balls || []);
+        mergeChatMessages(chatRes.data?.messages || []);
+        setLeaderboard(lbRes.data?.leaderboard || []);
       } catch (err) {
         if (!unmountedRef.current) {
-          setError(getApiErrorMessage(err, 'Could not load live match data.'));
+          const msg = getApiErrorMessage(err, 'Could not load live match data.');
+          setError(msg);
+          setLeaderboardError(msg);
           setConnectionStatus('disconnected');
         }
       } finally {
         if (!unmountedRef.current) {
           setLoading(false);
+          setLeaderboardLoading(false);
           connectWebSocket();
         }
       }
@@ -239,11 +308,18 @@ export function useMatchSocket(matchId = 'demo') {
         wsRef.current = null;
       }
     };
-  }, [matchId, mergeBalls]);
+  }, [matchId, mergeBalls, mergeChatMessages]);
 
   return {
     match,
     balls,
+    chatMessages,
+    mergeChatMessages,
+    leaderboard,
+    leaderboardLoading,
+    leaderboardError,
+    refreshLeaderboard,
+    lastScoredEvent,
     loading,
     error,
     connectionStatus,
