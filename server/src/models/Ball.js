@@ -103,6 +103,15 @@ const ballSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    commentarySource: {
+      type: String,
+      enum: ['initial', 'gemini', 'template'],
+      default: 'initial',
+    },
+    aiCommentaryDone: {
+      type: Boolean,
+      default: false,
+    },
     scoreAfter: {
       type: scoreSnapshotSchema,
       default: null,

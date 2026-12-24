@@ -96,8 +96,15 @@ Long-term capabilities:
 
 ---
 
-## 6. Future Phases (Day 4+)
+## 6. Day 4 Scope (Implemented)
+- **Gemini Backend Config:** Official `@google/genai` SDK (`gemini-2.5-flash` via `GEMINI_MODEL`, key via `GEMINI_API_KEY`, timeout via `GEMINI_TIMEOUT_MS`). Backend only — never exposed to frontend.
+- **AI Chat Moderation (`moderationService.js`):** Existing word filter runs as a hard floor + fallback on timeout/quota/error/invalid output. Gemini classifies untrusted message inside `<USER_MESSAGE>` tags. Rejected messages return `HTTP 422`, never stored/broadcast/rate-counted.
+- **Async AI Commentary (`commentaryService.js`):** Fired strictly after DB save and WS `type: "ball"` broadcast. Validates single short non-hallucinated line, updates the same ball doc (`aiCommentaryDone` atomic guard), emits `type: "commentary"`, falls back to deterministic template commentary on failure.
+- **Grounded Ask the Match (`askMatchService.js`):** `POST /api/matches/:id/ask` (JWT) retrieves verified MongoDB stats, checks both structured `citedNumbers` and regex-extracted numbers against DB values, refuses unsupported/unrelated questions, and falls back to direct DB-verified answers on errors or numeric mismatch.
+- **Frontend:** In-place `type: "commentary"` updates with `AI` badge in `BallFeed`, plus mobile-first `AskMatchPanel` on `HomePage`.
+
+---
+
+## 7. Future Phases
 - Redis pub/sub & distributed rate limiting
-- Gemini AI integration
-- AI commentary & AI chat moderation
-- Match Q&A assistant
+- Multi-match fixtures & custom admin match creation

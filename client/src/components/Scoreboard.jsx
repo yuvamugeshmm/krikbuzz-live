@@ -33,7 +33,7 @@ export default function Scoreboard({ match, connectionStatus }) {
       className="scoreboard-grid overflow-hidden rounded-2xl border border-navy-700 bg-navy-900/95 shadow-2xl shadow-black/40"
     >
       {/* Header strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-navy-800 bg-navy-950/70 px-4 py-3 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-navy-800 bg-navy-950/70 px-4 py-2.5 sm:px-5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-display text-sm font-bold tracking-wide text-white">
             {match.name}
@@ -57,14 +57,14 @@ export default function Scoreboard({ match, connectionStatus }) {
       </div>
 
       {/* Main Scoreboard */}
-      <div className="p-4 sm:p-6">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+      <div className="p-4 sm:p-5">
+        <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
           <div>
-            <p className="text-xs font-medium uppercase tracking-[0.16em] text-slate-400">
+            <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-slate-400">
               {match.teamA} <span className="text-navy-600 px-1">vs</span> {match.teamB}
             </p>
-            <div className="mt-2 flex flex-wrap items-baseline gap-3">
-              <h2 className="font-display text-xl sm:text-2xl font-bold text-pitch-400">
+            <div className="mt-1.5 flex flex-wrap items-baseline gap-2.5">
+              <h2 className="font-display text-xl font-bold text-pitch-400">
                 {match.battingTeam}
               </h2>
               <span className="rounded bg-pitch-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-pitch-400">
@@ -72,17 +72,17 @@ export default function Scoreboard({ match, connectionStatus }) {
               </span>
             </div>
 
-            <div className="mt-2 flex flex-wrap items-baseline gap-3 tabular-nums">
-              <span className="font-display text-4xl sm:text-5xl font-bold tracking-tight text-white">
+            <div className="mt-1.5 flex flex-wrap items-baseline gap-2.5 tabular-nums">
+              <span className="font-display text-4xl font-bold tracking-tight text-white">
                 {match.totalRuns}/{match.wickets}
               </span>
-              <span className="font-display text-lg sm:text-xl font-semibold text-slate-300">
+              <span className="font-display text-base sm:text-lg font-semibold text-slate-300">
                 ({match.overs} / {match.totalOvers}.0 ov)
               </span>
             </div>
 
             {isSecondInnings && (
-              <p className="mt-2 text-sm font-medium text-amber-300 tabular-nums">
+              <p className="mt-1.5 text-xs sm:text-sm font-medium text-amber-300 tabular-nums">
                 Target {match.target} &middot; Need {runsNeeded} run
                 {runsNeeded === 1 ? '' : 's'} from {ballsRemaining} ball
                 {ballsRemaining === 1 ? '' : 's'}
@@ -90,43 +90,43 @@ export default function Scoreboard({ match, connectionStatus }) {
             )}
 
             {!isSecondInnings && match.lastResult && (
-              <p className="mt-2 text-xs font-medium text-slate-400">
+              <p className="mt-1.5 text-xs font-medium text-slate-400">
                 Last loop result: <span className="text-slate-200">{match.lastResult}</span>
               </p>
             )}
           </div>
 
           {/* Metrics grid */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:min-w-[390px]">
-            <div className="rounded-xl border border-navy-700/90 bg-navy-950/80 p-3">
+          <div className="grid grid-cols-4 gap-2 sm:gap-2.5 xl:min-w-[320px]">
+            <div className="rounded-xl border border-navy-700/90 bg-navy-950/80 p-2.5">
               <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                 Run Rate
               </p>
-              <p className="mt-1 font-display text-xl font-bold text-white tabular-nums">
+              <p className="mt-1 font-display text-base sm:text-lg font-bold text-white tabular-nums">
                 {Number(match.runRate || 0).toFixed(2)}
               </p>
             </div>
-            <div className="rounded-xl border border-navy-700/90 bg-navy-950/80 p-3">
+            <div className="rounded-xl border border-navy-700/90 bg-navy-950/80 p-2.5">
               <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                 Overs
               </p>
-              <p className="mt-1 font-display text-xl font-bold text-white tabular-nums">
+              <p className="mt-1 font-display text-base sm:text-lg font-bold text-white tabular-nums">
                 {match.overs}
               </p>
             </div>
-            <div className="rounded-xl border border-navy-700/90 bg-navy-950/80 p-3">
+            <div className="rounded-xl border border-navy-700/90 bg-navy-950/80 p-2.5">
               <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                 Target
               </p>
-              <p className="mt-1 font-display text-xl font-bold text-amber-300 tabular-nums">
+              <p className="mt-1 font-display text-base sm:text-lg font-bold text-amber-300 tabular-nums">
                 {match.target ?? '—'}
               </p>
             </div>
-            <div className="rounded-xl border border-navy-700/90 bg-navy-950/80 p-3">
+            <div className="rounded-xl border border-navy-700/90 bg-navy-950/80 p-2.5">
               <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                 Status
               </p>
-              <p className="mt-1 font-display text-sm font-bold uppercase text-pitch-400">
+              <p className="mt-1 font-display text-xs sm:text-sm font-bold uppercase text-pitch-400">
                 {match.status}
               </p>
             </div>
@@ -134,7 +134,7 @@ export default function Scoreboard({ match, connectionStatus }) {
         </div>
 
         {/* Active players strip */}
-        <div className="mt-5 grid gap-3 border-t border-navy-800 pt-4 text-xs sm:grid-cols-3">
+        <div className="mt-4 grid gap-2.5 border-t border-navy-800 pt-3.5 text-xs sm:grid-cols-3">
           <div className="flex items-center justify-between gap-2 rounded-lg border border-navy-800 bg-navy-950/60 px-3 py-2">
             <span className="text-slate-400">Striker</span>
             <span className="flex items-center gap-2 font-semibold text-white">
@@ -154,8 +154,8 @@ export default function Scoreboard({ match, connectionStatus }) {
             </span>
           </div>
           <div className="flex items-center justify-between gap-2 rounded-lg border border-navy-800 bg-navy-950/60 px-3 py-2">
-            <span className="text-slate-400">Bowling ({match.bowlingTeam})</span>
-            <span className="font-semibold text-pitch-400">{match.currentBowler}</span>
+            <span className="shrink-0 text-slate-400">Bowling</span>
+            <span className="truncate font-semibold text-pitch-400">{match.currentBowler}</span>
           </div>
         </div>
       </div>

@@ -13,6 +13,7 @@ const {
   listChatMessages,
   postChatMessage,
 } = require('../controllers/chatController');
+const { askMatch } = require('../controllers/askController');
 const { protect } = require('../middleware/authMiddleware');
 const { requireRole } = require('../middleware/roleMiddleware');
 
@@ -29,5 +30,8 @@ router.post('/:id/predictions', protect, createPrediction);
 router.get('/:id/leaderboard', getMatchLeaderboard);
 router.get('/:id/chat', listChatMessages);
 router.post('/:id/chat', protect, postChatMessage);
+
+// Day 4 Gemini AI Ask the Match endpoint
+router.post('/:id/ask', protect, askMatch);
 
 module.exports = router;

@@ -1,7 +1,7 @@
 const Match = require('../models/Match');
 const ChatMessage = require('../models/ChatMessage');
 const AppError = require('../utils/AppError');
-const { checkAbuse } = require('../utils/abuseFilter');
+const { moderateChatMessage } = require('./moderationService');
 const { createRollingRateLimiter } = require('../utils/rateLimiter');
 
 const MAX_CHAT_LENGTH = 300;
@@ -53,9 +53,9 @@ async function sendChatMessage({ matchId, user, text }) {
     throw new AppError('Too many messages. Please wait before sending again.', 429);
   }
 
-  // Basic word-boundary abuse filter (HTTP 422, never stored, never broadcast, not counted).
-  const abuseCheck = checkAbuse(cleanText);
-  if (abuseCheck.isBlocked) {
+  // AI chat moderation with hard word-filter fallback (HTTP 422, never stored/broadcast/counted).
+  const moderation = await moderateChatMessage(cleanText);
+  if (!moderation.allowed) {
     throw new AppError('Your message contains prohibited language.', 422);
   }
 

@@ -52,9 +52,10 @@ const WICKET_TYPES = ['caught', 'bowled', 'lbw', 'run out', 'stumped'];
 // Per-match async queue ensures auto-sim ticks and manual admin triggers never race.
 const matchQueues = new Map();
 
-// Optional listener hooks set by wsHub and predictionService.
+// Optional listener hooks set by wsHub, predictionService, and commentaryService.
 let onBallPersisted = null;
 let onOverCompleted = null;
+let onCommentaryTrigger = null;
 
 function setBallBroadcastHandler(handler) {
   onBallPersisted = typeof handler === 'function' ? handler : null;
@@ -62,6 +63,10 @@ function setBallBroadcastHandler(handler) {
 
 function setOverCompletedHandler(handler) {
   onOverCompleted = typeof handler === 'function' ? handler : null;
+}
+
+function setCommentaryTriggerHandler(handler) {
+  onCommentaryTrigger = typeof handler === 'function' ? handler : null;
 }
 
 function getCounterKey(matchId) {
@@ -129,6 +134,7 @@ function formatBall(doc) {
     isWicket: doc.isWicket,
     wicketType: doc.wicketType,
     commentary: doc.commentary,
+    commentarySource: doc.commentarySource || 'initial',
     scoreAfter: doc.scoreAfter,
     timestamp: doc.timestamp,
   };
@@ -384,6 +390,15 @@ async function simulateNextBall(matchId = DEMO_MATCH_ID, forcedDelivery = null) 
       onBallPersisted(matchId, payload);
     }
 
+    // 6. Start AI commentary asynchronously AFTER ball broadcast — never block simulator/WS.
+    if (onCommentaryTrigger) {
+      Promise.resolve()
+        .then(() => onCommentaryTrigger(payload.ball))
+        .catch((err) => {
+          console.error('[Commentary] Async error:', err.message);
+        });
+    }
+
     return payload;
   });
 }
@@ -434,6 +449,7 @@ module.exports = {
   enqueueForMatch,
   setBallBroadcastHandler,
   setOverCompletedHandler,
+  setCommentaryTriggerHandler,
   ensureDemoMatch,
   simulateNextBall,
   getAllMatches,

@@ -24,6 +24,9 @@ const config = {
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
   simulatorIntervalMs: Number(process.env.SIMULATOR_INTERVAL_MS) || 3000,
   demoMatchOvers: Number(process.env.DEMO_MATCH_OVERS) || 5,
+  geminiApiKey: process.env.GEMINI_API_KEY || '',
+  geminiModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+  geminiTimeoutMs: Number(process.env.GEMINI_TIMEOUT_MS) || 8000,
 };
 
 module.exports = config;

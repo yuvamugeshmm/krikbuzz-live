@@ -200,6 +200,19 @@ export function useMatchSocket(matchId = 'demo') {
                 (data.ball.scoreAfter.loopNumber || data.ball.loopNumber || 1) + 1,
             });
           }
+        } else if (data.type === 'commentary' && data.matchId === matchId) {
+          // Update the existing ball's commentary in-place by seq (never create a duplicate ball).
+          setBalls((prev) =>
+            prev.map((ball) =>
+              ball.seq === data.seq
+                ? {
+                    ...ball,
+                    commentary: data.commentary,
+                    commentarySource: data.source || 'template',
+                  }
+                : ball
+            )
+          );
         } else if (data.type === 'chat' && data.message) {
           if (data.matchId === matchId) {
             mergeChatMessages([data.message]);

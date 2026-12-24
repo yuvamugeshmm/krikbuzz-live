@@ -5,6 +5,7 @@ import BallFeed from '../components/BallFeed';
 import PredictionPanel from '../components/PredictionPanel';
 import LeaderboardPanel from '../components/LeaderboardPanel';
 import ChatPanel from '../components/ChatPanel';
+import AskMatchPanel from '../components/AskMatchPanel';
 import MatchWinnerOverlay from '../components/MatchWinnerOverlay';
 import Spinner from '../components/Spinner';
 import Alert from '../components/Alert';
@@ -30,13 +31,13 @@ export default function HomePage() {
   } = useMatchSocket('demo');
 
   return (
-    <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+    <main className="mx-auto w-full max-w-7xl space-y-5 px-4 py-5 sm:px-6 sm:py-6">
       <MatchWinnerOverlay winner={matchWinner} onDismiss={dismissWinner} />
 
       {/* Compact Welcome Strip */}
-      <section className="flex flex-col gap-3 rounded-xl border border-navy-800 bg-navy-900/70 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <section className="flex flex-col gap-3 rounded-xl border border-navy-800 bg-navy-900/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <div>
-          <h1 className="font-display text-lg sm:text-xl font-bold text-white">
+          <h1 className="font-display text-lg font-bold text-white">
             Welcome back, <span className="text-pitch-400">{user?.name}</span>
           </h1>
           <p className="text-xs text-slate-400">
@@ -53,20 +54,27 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Live Scoreboard */}
-      {loading && !match ? (
-        <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-navy-700 bg-navy-900/80 py-14 text-slate-300">
-          <Spinner size="lg" className="text-pitch-400" />
-          <p className="text-sm">Connecting to KRIKBUZZ LIVE match centre...</p>
+      {/* Top Row: Live Scoreboard (2/3) + Ask the Match AI (1/3) side by side */}
+      <div className="grid items-stretch gap-5 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          {loading && !match ? (
+            <div className="flex h-full flex-col items-center justify-center gap-3 rounded-2xl border border-navy-700 bg-navy-900/80 py-14 text-slate-300">
+              <Spinner size="lg" className="text-pitch-400" />
+              <p className="text-sm">Connecting to KRIKBUZZ LIVE match centre...</p>
+            </div>
+          ) : !match && error ? (
+            <Alert message={error} />
+          ) : (
+            <Scoreboard match={match} connectionStatus={connectionStatus} />
+          )}
         </div>
-      ) : !match && error ? (
-        <Alert message={error} />
-      ) : (
-        <Scoreboard match={match} connectionStatus={connectionStatus} />
-      )}
+        <div className="lg:col-span-1">
+          <AskMatchPanel matchId="demo" />
+        </div>
+      </div>
 
-      {/* Day 3 Grid: Predictions & Leaderboard */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      {/* Predictions & Leaderboard */}
+      <div className="grid gap-5 lg:grid-cols-2">
         <PredictionPanel
           matchId="demo"
           match={match}
@@ -82,8 +90,8 @@ export default function HomePage() {
         />
       </div>
 
-      {/* Live Feed & Fan Chat */}
-      <div className="grid gap-6 lg:grid-cols-3">
+      {/* Ball-by-Ball Feed & Live Fan Chat */}
+      <div className="grid gap-5 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <BallFeed balls={balls} loading={loading} error={error} lastSeq={lastSeq} />
         </div>

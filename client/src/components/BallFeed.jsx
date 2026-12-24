@@ -149,6 +149,11 @@ export default function BallFeed({ balls, loading, error, lastSeq }) {
                     </div>
                     <p className="mt-1 text-sm text-slate-300 leading-snug">
                       {ball.commentary}
+                      {ball.commentarySource === 'gemini' && (
+                        <span className="ml-2 inline-block rounded border border-sky-400/30 bg-sky-400/10 px-1.5 py-0.5 align-middle text-[9px] font-semibold uppercase tracking-wider text-sky-300">
+                          AI
+                        </span>
+                      )}
                     </p>
                   </div>
 
