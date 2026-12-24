@@ -81,7 +81,13 @@ export default function ChatPanel({
 
       {/* Scrollable messages */}
       <div className="flex-1 space-y-3 p-4 sm:p-5">
-        <div className="max-h-[340px] min-h-[200px] space-y-2.5 overflow-y-auto pr-1">
+        <div
+          role="log"
+          aria-live="polite"
+          aria-relevant="additions"
+          aria-label="Fan chat messages"
+          className="max-h-[340px] min-h-[200px] space-y-2.5 overflow-y-auto pr-1"
+        >
           {messages.length === 0 ? (
             <div className="flex h-[180px] flex-col items-center justify-center rounded-xl border border-dashed border-navy-700 bg-navy-950/60 px-4 text-center">
               <p className="font-display text-sm font-semibold text-white">

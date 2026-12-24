@@ -96,8 +96,8 @@ export default function Scoreboard({ match, connectionStatus }) {
             )}
           </div>
 
-          {/* Metrics grid */}
-          <div className="grid grid-cols-4 gap-2 sm:gap-2.5 xl:min-w-[320px]">
+          {/* Metrics grid — 2x2 on very narrow 320px phones, 4-across on sm+ */}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-2.5 xl:min-w-[320px]">
             <div className="rounded-xl border border-navy-700/90 bg-navy-950/80 p-2.5">
               <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                 Run Rate

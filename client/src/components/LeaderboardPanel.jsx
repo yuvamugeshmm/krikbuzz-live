@@ -70,7 +70,7 @@ export default function LeaderboardPanel({
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full min-w-[290px] text-left text-sm">
               <thead>
                 <tr className="border-b border-navy-800 text-[11px] uppercase tracking-wider text-slate-400">
                   <th className="pb-2.5 pr-2">Rank</th>
